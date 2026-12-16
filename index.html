@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Radyal Pano — Dairesel Not Uygulaması</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Lora:wght@400;600&family=Playfair+Display:wght@500;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #faf9f6;
+      color: #1e293b;
+      user-select: none;
+    }
+    body {
+      transition: background-color 0.15s ease;
+    }
+    svg text {
+      font-family: inherit;
+    }
+    .node-group {
+      cursor: pointer;
+    }
+    .node-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .node-group:hover .node-card {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.16);
+    }
+    .connector-line {
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+    .toast-enter {
+      animation: toastSlide 0.22s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- Üst Araç Çubuğu -->
+  <header class="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 py-2.5 bg-white/85 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <line x1="12" y1="2" x2="12" y2="8"></line>
+          <line x1="12" y1="16" x2="12" y2="22"></line>
+          <line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line>
+          <line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line>
+        </svg>
+      </div>
+      <div class="truncate">
+        <h1 class="text-sm sm:text-base font-semibold text-slate-900 tracking-tight truncate">Radyal Pano</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Merkeze veya herhangi bir dala tıkla, yeni not sabitle</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btn-quick-add" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs sm:text-sm font-medium transition shadow-sm">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        <span>Merkeze Sabitle</span>
+      </button>
+
+      <div class="hidden md:flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/70">
+        <button id="btn-zoom-out" type="button" title="Uzaklaştır" class="p-1.5 rounded-md hover:bg-white text-slate-600 hover:text-slate-900 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+        </button>
+        <span id="zoom-label" class="px-2 text-xs font-medium text-slate-600 min-w-[46px] text-center">100%</span>
+        <button id="btn-zoom-in" type="button" title="Yakınlaştır" class="p-1.5 rounded-md hover:bg-white text-slate-600 hover:text-slate-900 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+        </button>
+      </div>
+
+      <button id="btn-recenter" type="button" title="Görünümü Ortala" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+        <span class="hidden sm:inline">Ortala</span>
+        <svg class="w-4 h-4 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M3 12h3m12 0h3M12 3v3m0 12v3"></path></svg>
+      </button>
+
+      <!-- Menü (Sıfırla / Dışa Aktar / İçe Aktar) -->
+      <div class="relative">
+        <button id="btn-menu" type="button" title="Diğer Seçenekler" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+        </button>
+        <div id="dropdown-menu" class="hidden absolute right-0 mt-1.5 w-48 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-40 text-sm">
+          <button id="btn-export-json" type="button" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2">
+            <span>JSON İndir</span>
+          </button>
+          <button id="btn-import-json" type="button" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2">
+            <span>JSON Yükle</span>
+          </button>
+          <div class="my-1 border-t border-slate-100"></div>
+          <button id="btn-reset-demo" type="button" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-slate-700">
+            Örnek Panoya Dön
+          </button>
+          <button id="btn-clear-board" type="button" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 text-rose-600 font-medium">
+            Panoyu Temizle
+          </button>
+        </div>
+        <input id="file-import" type="file" accept=".json,application/json" class="hidden" />
+      </div>
+    </div>
+  </header>
+
+  <!-- Ana Kanvas Alanı -->
+  <main id="viewport" class="relative flex-1 w-full h-full overflow-hidden cursor-grab active:cursor-grabbing touch-none">
+    <svg id="board-svg" class="w-full h-full block">
+      <g id="world-layer">
+        <g id="links-layer"></g>
+        <g id="nodes-layer"></g>
+      </g>
+    </svg>
+
+    <!-- Sol Alt Köşe Görünüm Butonları -->
+    <div id="appearance-controls" class="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-30 flex items-center gap-2">
+      <div class="relative">
+        <button id="btn-bg-picker" type="button" title="Arka Plan Rengi" class="w-9 h-9 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-md hover:bg-white hover:scale-105 active:scale-95 transition flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="#cbd5e1" stroke-width="1.5"></circle>
+            <path d="M12 3a9 9 0 0 1 7.79 4.5L12 12V3Z" fill="#f43f5e"></path>
+            <path d="M19.79 7.5A9 9 0 0 1 19.79 16.5L12 12l7.79-4.5Z" fill="#f59e0b"></path>
+            <path d="M19.79 16.5A9 9 0 0 1 12 21V12l7.79 4.5Z" fill="#10b981"></path>
+            <path d="M12 21a9 9 0 0 1-7.79-4.5L12 12v9Z" fill="#0ea5e9"></path>
+            <path d="M4.21 16.5A9 9 0 0 1 4.21 7.5L12 12l-7.79 4.5Z" fill="#6366f1"></path>
+            <path d="M4.21 7.5A9 9 0 0 1 12 3v9L4.21 7.5Z" fill="#ec4899"></path>
+            <circle cx="12" cy="12" r="3" fill="#ffffff"></circle>
+          </svg>
+        </button>
+
+        <div id="popover-bg" class="hidden absolute bottom-12 left-0 w-60 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-xl p-3.5">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold text-slate-800">Arka Plan Rengi</span>
+            <button id="btn-bg-reset" type="button" class="text-[11px] font-medium text-slate-500 hover:text-slate-900 transition">Sıfırla</button>
+          </div>
+          <div class="relative flex justify-center mb-3">
+            <canvas id="rgb-wheel" width="164" height="164" class="rounded-full cursor-crosshair shadow-inner border border-slate-200/80 touch-none"></canvas>
+            <div id="wheel-cursor" class="pointer-events-none absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-md ring-1 ring-slate-900/40 -translate-x-1/2 -translate-y-1/2" style="left: 50%; top: 50%;"></div>
+          </div>
+          <div class="space-y-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>Parlaklık</span>
+                <span id="bg-hex-label" class="font-mono text-slate-700">#FAF9F6</span>
+              </div>
+              <input id="bg-lightness" type="range" min="12" max="100" value="98" class="w-full accent-slate-900 cursor-pointer h-1.5 bg-slate-200 rounded-lg" />
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <label for="bg-rgb-input" class="text-[11px] text-slate-500 shrink-0">RGB</label>
+              <input id="bg-rgb-input" type="text" placeholder="250, 249, 246" class="flex-1 min-w-0 px-2 py-1 text-[11px] font-mono rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 bg-white text-slate-800" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative">
+        <button id="btn-font-picker" type="button" title="Yazı Tipi" class="w-9 h-9 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-md hover:bg-white hover:scale-105 active:scale-95 transition flex items-center justify-center text-xs font-semibold text-slate-800">
+          Aa
+        </button>
+
+        <div id="popover-font" class="hidden absolute bottom-12 left-0 w-52 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-xl p-2">
+          <div class="px-2.5 py-1.5 text-xs font-semibold text-slate-800 border-b border-slate-100 mb-1">Yazı Tipi</div>
+          <div id="font-options-list" class="space-y-0.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seçili Öğe Düzenleme Paneli -->
+    <section id="inspector-panel" class="hidden absolute bottom-3 right-3 left-3 sm:left-auto sm:bottom-4 sm:right-4 sm:w-80 z-30 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-xl p-4">
+      <div class="flex items-start justify-between gap-2 mb-3">
+        <div class="min-w-0">
+          <span id="inspector-badge" class="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 mb-1">Seçili Öğe</span>
+          <h2 id="inspector-title" class="text-sm font-semibold text-slate-900 truncate">temizlik</h2>
+        </div>
+        <button id="btn-close-inspector" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Yeni Alt Öğe Ekleme Formu -->
+      <form id="form-add-child" class="mb-2.5">
+        <label for="input-child-label" class="block text-xs font-medium text-slate-600 mb-1">Buna yeni bir şey sabitle</label>
+        <div class="flex gap-1.5">
+          <input id="input-child-label" type="text" maxlength="40" placeholder="Örn: mutfak, kitap..." class="flex-1 min-w-0 px-3 py-1.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 bg-white" />
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shrink-0 transition">
+            Sabitle
+          </button>
+        </div>
+      </form>
+      <div class="mb-3">
+        <button id="btn-pin-png" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+          <span>PNG / Görsel Sabitle</span>
+        </button>
+        <input id="input-pin-png" type="file" accept="image/png,image/*" class="hidden" />
+      </div>
+
+      <!-- Düzenleme ve Renk -->
+      <div class="pt-3 border-t border-slate-100 space-y-2.5">
+        <form id="form-rename" class="flex gap-1.5">
+          <input id="input-rename" type="text" maxlength="40" placeholder="Metni düzenle..." class="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 bg-slate-50/70" />
+          <button type="submit" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-medium shrink-0 transition">
+            Kaydet
+          </button>
+        </form>
+
+        <div id="color-picker-row" class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500">Renk</span>
+            <button id="btn-node-color-toggle" type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+              <span id="node-color-preview" class="w-3.5 h-3.5 rounded-full border border-slate-300"></span>
+              <span id="node-hex-label" class="font-mono text-[11px] text-slate-600">#0284C7</span>
+            </button>
+          </div>
+          <div id="node-color-popover" class="hidden p-3 rounded-xl bg-slate-50/90 border border-slate-200/80">
+            <div class="relative flex justify-center mb-2.5">
+              <canvas id="node-rgb-wheel" width="140" height="140" class="rounded-full cursor-crosshair shadow-inner border border-slate-200/80 touch-none"></canvas>
+              <div id="node-wheel-cursor" class="pointer-events-none absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-md ring-1 ring-slate-900/40 -translate-x-1/2 -translate-y-1/2" style="left: 50%; top: 50%;"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Ton / Koyu-Açık</span>
+                </div>
+                <input id="node-lightness" type="range" min="20" max="75" value="42" class="w-full accent-slate-900 cursor-pointer h-1.5 bg-slate-200 rounded-lg" />
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label for="node-rgb-input" class="text-[11px] text-slate-500 shrink-0">RGB</label>
+                <input id="node-rgb-input" type="text" placeholder="2, 132, 199" class="flex-1 min-w-0 px-2 py-1 text-[11px] font-mono rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 bg-white text-slate-800" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="delete-row" class="pt-1 flex justify-end">
+          <button id="btn-delete-node" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+            <span>Bu Öğeyi Sil</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Onay Modalı (Temizleme vb. için) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5">
+        <h3 id="modal-title" class="text-base font-semibold text-slate-900 mb-1.5">Emin misin?</h3>
+        <p id="modal-message" class="text-sm text-slate-600 mb-4">Bu işlem geri alınamaz.</p>
+        <div class="flex justify-end gap-2">
+          <button id="btn-modal-cancel" type="button" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50">Vazgeç</button>
+          <button id="btn-modal-confirm" type="button" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-sm font-medium text-white">Onayla</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bildirim Toast -->
+    <div id="toast" class="hidden pointer-events-none fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+  </main>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'radyal_pano_v1';
+
+      const PALETTE = [
+        { id: 'slate', bg: '#ffffff', border: '#334155', text: '#0f172a', line: '#64748b' },
+        { id: 'amber', bg: '#fffbeb', border: '#d97706', text: '#78350f', line: '#d97706' },
+        { id: 'emerald', bg: '#ecfdf5', border: '#059669', text: '#064e3b', line: '#059669' },
+        { id: 'sky', bg: '#f0f9ff', border: '#0284c7', text: '#0c4a6e', line: '#0284c7' },
+        { id: 'rose', bg: '#fff1f2', border: '#e11d48', text: '#881337', line: '#e11d48' },
+        { id: 'violet', bg: '#f5f3ff', border: '#7c3aed', text: '#4c1d95', line: '#7c3aed' }
+      ];
+
+      function createDemoTree() {
+        return {
+          id: 'root',
+          label: 'Merkez',
+          color: 'slate',
+          children: [
+            {
+              id: 'n1',
+              label: 'temizlik',
+              color: 'sky',
+              children: [
+                {
+                  id: 'n1_1',
+                  label: 'oda',
+                  color: 'sky',
+                  children: [
+                    { id: 'n1_1_1', label: 'masa', color: 'sky', children: [] }
+                  ]
+                },
+                { id: 'n1_2', label: 'banyo', color: 'sky', children: [] }
+              ]
+            },
+            {
+              id: 'n2',
+              label: 'hareket',
+              color: 'emerald',
+              children: [
+                { id: 'n2_1', label: 'yoga', color: 'emerald', children: [] },
+                {
+                  id: 'n2_2',
+                  label: 'spor',
+                  color: 'emerald',
+                  children: [
+                    { id: 'n2_2_1', label: 'gym', color: 'emerald', children: [] }
+                  ]
+                }
+              ]
+            },
+            {
+              id: 'n3',
+              label: 'müzik',
+              color: 'violet',
+              children: []
+            }
+          ]
+        };
+      }
+
+      let tree = loadTree();
+      let selectedId = null;
+
+      // Görünüm (Pan & Zoom) durumu
+      const view = {
+        x: 0,
+        y: 0,
+        scale: 1,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        startViewX: 0,
+        startViewY: 0,
+        moved: false
+      };
+
+      // Animasyon için düğümlerin mevcut ve hedef koordinatları
+      const animPositions = new Map();
+      let animFrameId = null;
+
+      // DOM elemanları
+      const viewport = document.getElementById('viewport');
+      const worldLayer = document.getElementById('world-layer');
+      const linksLayer = document.getElementById('links-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      const zoomLabel = document.getElementById('zoom-label');
+
+      const inspectorPanel = document.getElementById('inspector-panel');
+      const inspectorBadge = document.getElementById('inspector-badge');
+      const inspectorTitle = document.getElementById('inspector-title');
+      const inputChildLabel = document.getElementById('input-child-label');
+      const inputRename = document.getElementById('input-rename');
+      const colorPickerRow = document.getElementById('color-picker-row');
+      const deleteRow = document.getElementById('delete-row');
+
+      const dropdownMenu = document.getElementById('dropdown-menu');
+      const confirmModal = document.getElementById('confirm-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalMessage = document.getElementById('modal-message');
+      const toastEl = document.getElementById('toast');
+      let modalConfirmCallback = null;
+      let toastTimer = null;
+
+      function loadTree() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.id === 'root' && Array.isArray(parsed.children)) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // localStorage erişilemezse varsayılan ağaçla devam et
+        }
+        return createDemoTree();
+      }
+
+      function saveTree() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tree));
+        } catch (e) {
+          // Sandbox veya gizli modda sessizce geç
+        }
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        toastEl.classList.add('toast-enter');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('hidden');
+        }, 2400);
+      }
+
+      function uid() {
+        return 'n_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      }
+
+      function findNode(id, node = tree, parent = null, depth = 0) {
+        if (node.id === id) return { node, parent, depth };
+        for (const child of node.children) {
+          const found = findNode(id, child, node, depth + 1);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      function mixHex(hex1, hex2, weight2) {
+        const p = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+        const [r1, g1, b1] = p(hex1);
+        const [r2, g2, b2] = p(hex2);
+        const w1 = 1 - weight2;
+        const toHex = (v) => Math.round(v).toString(16).padStart(2, '0');
+        return `#${toHex(r1 * w1 + r2 * weight2)}${toHex(g1 * w1 + g2 * weight2)}${toHex(b1 * w1 + b2 * weight2)}`;
+      }
+
+      function getPalette(colorId) {
+        if (typeof colorId === 'string' && /^#[0-9a-fA-F]{6}$/.test(colorId)) {
+          return {
+            id: colorId,
+            border: colorId,
+            line: colorId,
+            bg: mixHex(colorId, '#ffffff', 0.9),
+            text: mixHex(colorId, '#0f172a', 0.65)
+          };
+        }
+        return PALETTE.find(c => c.id === colorId) || PALETTE[0];
+      }
+
+      /**
+       * Radyal Yerleşim Hesaplayıcısı:
+       * - Merkez (0, 0) noktasında durur.
+       * - Merkeze bağlı 1. seviye düğümler tam çemberi (2π) eşit parçalara böler.
+       * - Alt düğümler, ebeveynlerinin dışa doğru açısı etrafında dengeli bir yelpaze ile açılır.
+       */
+      function computeLayout() {
+        const layout = new Map();
+        const links = [];
+
+        layout.set(tree.id, { x: 0, y: 0, angle: -Math.PI / 2, depth: 0, node: tree });
+
+        const topCount = tree.children.length;
+        const R1 = Math.max(155, 130 + topCount * 7);
+
+        tree.children.forEach((child, idx) => {
+          const angle = -Math.PI / 2 + (2 * Math.PI * idx) / topCount;
+          const x = R1 * Math.cos(angle);
+          const y = R1 * Math.sin(angle);
+          layout.set(child.id, { x, y, angle, depth: 1, node: child });
+          links.push({ from: tree.id, to: child.id, color: child.color });
+
+          layoutSubtree(child, x, y, angle, 2, layout, links);
+        });
+
+        return { layout, links };
+      }
+
+      function layoutSubtree(parent, px, py, parentAngle, depth, layout, links) {
+        const children = parent.children;
+        const count = children.length;
+        if (count === 0) return;
+
+        const radius = Math.max(92, 118 - depth * 8);
+        // Çocuk sayısı arttıkça yelpaze açısını genişlet, ama çakışmayı önlemek için sınırla
+        const maxSpread = Math.min(Math.PI * 0.78, Math.max(0.55, count * 0.42));
+        const startAngle = count === 1 ? parentAngle : parentAngle - maxSpread / 2;
+        const step = count === 1 ? 0 : maxSpread / (count - 1);
+
+        children.forEach((child, i) => {
+          const angle = startAngle + step * i;
+          const x = px + radius * Math.cos(angle);
+          const y = py + radius * Math.sin(angle);
+          layout.set(child.id, { x, y, angle, depth, node: child });
+          links.push({ from: parent.id, to: child.id, color: child.color });
+
+          layoutSubtree(child, x, y, angle, depth + 1, layout, links);
+        });
+      }
+
+      function centerView() {
+        const rect = viewport.getBoundingClientRect();
+        view.x = rect.width / 2;
+        view.y = rect.height / 2;
+        view.scale = rect.width < 520 ? 0.78 : 1;
+        applyWorldTransform();
+      }
+
+      function applyWorldTransform() {
+        worldLayer.setAttribute('transform', `translate(${view.x.toFixed(1)}, ${view.y.toFixed(1)}) scale(${view.scale.toFixed(3)})`);
+        zoomLabel.textContent = Math.round(view.scale * 100) + '%';
+      }
+
+      function render(animate = true) {
+        const { layout, links } = computeLayout();
+
+        // Başlangıç pozisyonlarını hazırla
+        for (const [id, target] of layout.entries()) {
+          if (!animPositions.has(id) || !animate) {
+            animPositions.set(id, { x: target.x, y: target.y });
+          }
+        }
+        // Silinen düğümleri temizle
+        for (const id of animPositions.keys()) {
+          if (!layout.has(id)) animPositions.delete(id);
+        }
+
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+
+        function step() {
+          let moving = false;
+          for (const [id, target] of layout.entries()) {
+            const cur = animPositions.get(id);
+            const dx = target.x - cur.x;
+            const dy = target.y - cur.y;
+            if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) {
+              cur.x += dx * 0.24;
+              cur.y += dy * 0.24;
+              moving = true;
+            } else {
+              cur.x = target.x;
+              cur.y = target.y;
+            }
+          }
+          drawSVG(layout, links);
+          if (moving) {
+            animFrameId = requestAnimationFrame(step);
+          } else {
+            animFrameId = null;
+          }
+        }
+
+        step();
+      }
+
+      function drawSVG(layout, links) {
+        // 1. Çizgileri çiz
+        const linkFragments = document.createDocumentFragment();
+        links.forEach(link => {
+          const p1 = animPositions.get(link.from);
+          const p2 = animPositions.get(link.to);
+          if (!p1 || !p2) return;
+
+          const pal = getPalette(link.color);
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', p1.x.toFixed(1));
+          line.setAttribute('y1', p1.y.toFixed(1));
+          line.setAttribute('x2', p2.x.toFixed(1));
+          line.setAttribute('y2', p2.y.toFixed(1));
+          line.setAttribute('stroke', pal.line);
+          line.setAttribute('stroke-width', link.from === 'root' ? '2.4' : '1.8');
+          line.setAttribute('stroke-linecap', 'round');
+          line.setAttribute('stroke-opacity', '0.65');
+          line.setAttribute('class', 'connector-line');
+          linkFragments.appendChild(line);
+        });
+        linksLayer.replaceChildren(linkFragments);
+
+        // 2. Düğümleri çiz
+        const nodeFragments = document.createDocumentFragment();
+        for (const [id, info] of layout.entries()) {
+          const pos = animPositions.get(id);
+          const isRoot = id === 'root';
+          const isSelected = id === selectedId;
+          const pal = getPalette(info.node.color);
+
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('transform', `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`);
+          g.setAttribute('class', 'node-group');
+          g.dataset.id = id;
+
+          if (isRoot) {
+            // Merkez Yuvarlak
+            if (isSelected) {
+              const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              halo.setAttribute('r', '58');
+              halo.setAttribute('fill', 'none');
+              halo.setAttribute('stroke', '#0f172a');
+              halo.setAttribute('stroke-width', '2');
+              halo.setAttribute('stroke-dasharray', '4 4');
+              halo.setAttribute('opacity', '0.5');
+              g.appendChild(halo);
+            }
+
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('r', '50');
+            circle.setAttribute('fill', '#ffffff');
+            circle.setAttribute('stroke', '#0f172a');
+            circle.setAttribute('stroke-width', isSelected ? '3.2' : '2.4');
+            circle.setAttribute('filter', 'drop-shadow(0 6px 14px rgba(15, 23, 42, 0.1))');
+            g.appendChild(circle);
+
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('dominant-baseline', 'central');
+            text.setAttribute('fill', '#0f172a');
+            text.setAttribute('font-size', '14');
+            text.setAttribute('font-weight', '600');
+            text.textContent = truncateLabel(info.node.label, 12);
+            g.appendChild(text);
+          } else {
+            // Dal Düğümü (Metin veya PNG Görsel Kartı)
+            const labelText = (info.node.label || '').trim();
+            const hasImage = Boolean(info.node.image);
+            const hasLabel = labelText.length > 0;
+            const width = hasImage
+              ? Math.max(88, hasLabel ? Math.min(176, labelText.length * 8 + 28) : 88)
+              : Math.max(72, Math.min(176, labelText.length * 8.4 + 28));
+            const height = hasImage ? (hasLabel ? 98 : 80) : 36;
+            const rx = hasImage ? '16' : '18';
+
+            if (isSelected) {
+              const ring = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+              ring.setAttribute('x', -width / 2 - 4);
+              ring.setAttribute('y', -height / 2 - 4);
+              ring.setAttribute('width', width + 8);
+              ring.setAttribute('height', height + 8);
+              ring.setAttribute('rx', hasImage ? '20' : '22');
+              ring.setAttribute('fill', 'none');
+              ring.setAttribute('stroke', pal.border);
+              ring.setAttribute('stroke-width', '2');
+              ring.setAttribute('stroke-dasharray', '4 3');
+              g.appendChild(ring);
+            }
+
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('x', -width / 2);
+            rect.setAttribute('y', -height / 2);
+            rect.setAttribute('width', width);
+            rect.setAttribute('height', height);
+            rect.setAttribute('rx', rx);
+            rect.setAttribute('fill', pal.bg);
+            rect.setAttribute('stroke', pal.border);
+            rect.setAttribute('stroke-width', isSelected ? '2.4' : '1.8');
+            rect.setAttribute('filter', 'drop-shadow(0 3px 8px rgba(15, 23, 42, 0.08))');
+            g.appendChild(rect);
+
+            if (hasImage) {
+              const imgPad = 8;
+              const imgW = width - imgPad * 2;
+              const imgH = hasLabel ? 62 : height - imgPad * 2;
+              const imgEl = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+              imgEl.setAttribute('href', info.node.image);
+              imgEl.setAttribute('x', -imgW / 2);
+              imgEl.setAttribute('y', -height / 2 + imgPad);
+              imgEl.setAttribute('width', imgW);
+              imgEl.setAttribute('height', imgH);
+              imgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+              g.appendChild(imgEl);
+            }
+
+            if (hasLabel || !hasImage) {
+              const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+              text.setAttribute('text-anchor', 'middle');
+              text.setAttribute('dominant-baseline', 'central');
+              if (hasImage) {
+                text.setAttribute('y', height / 2 - 14);
+                text.setAttribute('font-size', '12');
+              } else {
+                text.setAttribute('font-size', '13.5');
+              }
+              text.setAttribute('fill', pal.text);
+              text.setAttribute('font-weight', '600');
+              text.textContent = truncateLabel(labelText, 18);
+              g.appendChild(text);
+            }
+
+            // Alt öğe sayısı rozeti (varsa)
+            if (info.node.children.length > 0) {
+              const badgeG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+              badgeG.setAttribute('transform', `translate(${width / 2 - 4}, ${-height / 2 + 2})`);
+              const bCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              bCircle.setAttribute('r', '8.5');
+              bCircle.setAttribute('fill', pal.border);
+              const bText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+              bText.setAttribute('text-anchor', 'middle');
+              bText.setAttribute('dominant-baseline', 'central');
+              bText.setAttribute('fill', '#ffffff');
+              bText.setAttribute('font-size', '10');
+              bText.setAttribute('font-weight', '700');
+              bText.textContent = info.node.children.length;
+              badgeG.appendChild(bCircle);
+              badgeG.appendChild(bText);
+              g.appendChild(badgeG);
+            }
+          }
+
+          g.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (view.moved) return;
+            selectNode(id);
+          });
+
+          nodeFragments.appendChild(g);
+        }
+        nodesLayer.replaceChildren(nodeFragments);
+      }
+
+      function truncateLabel(str, max) {
+        return str.length > max ? str.slice(0, max - 1) + '…' : str;
+      }
+
+      function selectNode(id) {
+        const found = findNode(id);
+        if (!found) return;
+        selectedId = id;
+        const isRoot = id === 'root';
+
+        inspectorBadge.textContent = isRoot ? 'Merkez Yuvarlak' : (found.node.image ? `${found.depth}. Seviye Görsel` : `${found.depth}. Seviye Dal`);
+        inspectorTitle.textContent = found.node.label || (found.node.image ? 'Sabitlenmiş PNG' : '');
+        inputRename.value = found.node.label || '';
+        inputChildLabel.value = '';
+
+        colorPickerRow.classList.toggle('hidden', isRoot);
+        deleteRow.classList.toggle('hidden', isRoot);
+
+        syncNodeColorUI(found.node.color);
+        inspectorPanel.classList.remove('hidden');
+        render(false);
+        setTimeout(() => inputChildLabel.focus(), 40);
+      }
+
+      function closeInspector() {
+        selectedId = null;
+        inspectorPanel.classList.add('hidden');
+        document.getElementById('node-color-popover').classList.add('hidden');
+        render(false);
+      }
+
+      function hexToRgbString(hex) {
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `${r}, ${g}, ${b}`;
+      }
+
+      function parseColorToHex(raw) {
+        const str = raw.trim();
+        const hexMatch = str.match(/^#?([0-9a-fA-F]{6})$/);
+        if (hexMatch) return '#' + hexMatch[1].toLowerCase();
+        const shortHex = str.match(/^#?([0-9a-fA-F]{3})$/);
+        if (shortHex) {
+          const [a, b, c] = shortHex[1];
+          return `#${a}${a}${b}${b}${c}${c}`.toLowerCase();
+        }
+        const rgbMatch = str.match(/^(?:rgb\s*\()?\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*\)?$/i);
+        if (rgbMatch) {
+          const clamp = (n) => Math.max(0, Math.min(255, Number(n)));
+          const toH = (n) => clamp(n).toString(16).padStart(2, '0');
+          return `#${toH(rgbMatch[1])}${toH(rgbMatch[2])}${toH(rgbMatch[3])}`;
+        }
+        return null;
+      }
+
+      function hexToHsl(hex) {
+        let r = parseInt(hex.slice(1, 3), 16) / 255;
+        let g = parseInt(hex.slice(3, 5), 16) / 255;
+        let b = parseInt(hex.slice(5, 7), 16) / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0, l = (max + min) / 2;
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+          else if (max === g) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h *= 60;
+        }
+        return { h, s, l: l * 100 };
+      }
+
+      const nodeRgbWheel = document.getElementById('node-rgb-wheel');
+      const nodeWheelCursor = document.getElementById('node-wheel-cursor');
+      const nodeLightness = document.getElementById('node-lightness');
+      const nodeColorPopover = document.getElementById('node-color-popover');
+      const nodeColorPreview = document.getElementById('node-color-preview');
+      const nodeHexLabel = document.getElementById('node-hex-label');
+      const nodeWheelSize = nodeRgbWheel.width;
+      const nodeWheelRadius = nodeWheelSize / 2;
+      let nodeHue = 200;
+      let nodeSat = 0.8;
+      let nodeLight = 42;
+
+      function drawWheelToCanvas(canvas) {
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width;
+        const radius = size / 2;
+        const img = ctx.createImageData(size, size);
+        const data = img.data;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const dx = x - radius;
+            const dy = y - radius;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const idx = (y * size + x) * 4;
+            if (dist <= radius) {
+              const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+              const sat = dist / radius;
+              const c = sat;
+              const h6 = hue / 60;
+              const xCol = c * (1 - Math.abs((h6 % 2) - 1));
+              let r = 0, g = 0, b = 0;
+              if (h6 < 1) { r = c; g = xCol; }
+              else if (h6 < 2) { r = xCol; g = c; }
+              else if (h6 < 3) { g = c; b = xCol; }
+              else if (h6 < 4) { g = xCol; b = c; }
+              else if (h6 < 5) { r = xCol; b = c; }
+              else { r = c; b = xCol; }
+              const m = 1 - c;
+              data[idx] = Math.round((r + m) * 255);
+              data[idx + 1] = Math.round((g + m) * 255);
+              data[idx + 2] = Math.round((b + m) * 255);
+              data[idx + 3] = 255;
+            } else {
+              data[idx + 3] = 0;
+            }
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      function updateNodeWheelCursor(hex) {
+        const rad = (nodeHue * Math.PI) / 180;
+        const r = Math.min(1, nodeSat) * (nodeWheelRadius - 4);
+        nodeWheelCursor.style.left = `${nodeWheelRadius + r * Math.cos(rad)}px`;
+        nodeWheelCursor.style.top = `${nodeWheelRadius + r * Math.sin(rad)}px`;
+        nodeWheelCursor.style.backgroundColor = hex;
+      }
+
+      function syncNodeColorUI(colorVal) {
+        const pal = getPalette(colorVal);
+        const hex = pal.border;
+        const hsl = hexToHsl(hex);
+        nodeHue = hsl.h;
+        nodeSat = hsl.s;
+        nodeLight = Math.max(20, Math.min(75, Math.round(hsl.l)));
+        nodeColorPreview.style.backgroundColor = pal.bg;
+        nodeColorPreview.style.borderColor = hex;
+        nodeHexLabel.textContent = hex.toUpperCase();
+        const nodeRgbInput = document.getElementById('node-rgb-input');
+        if (document.activeElement !== nodeRgbInput) {
+          nodeRgbInput.value = hexToRgbString(hex);
+        }
+        nodeLightness.value = nodeLight;
+        updateNodeWheelCursor(hex);
+      }
+
+      function applyNodeColorFromWheel() {
+        if (!selectedId || selectedId === 'root') return;
+        const found = findNode(selectedId);
+        if (!found) return;
+        const hex = hslToHex(nodeHue, nodeSat * 100, nodeLight);
+        found.node.color = hex;
+        saveTree();
+        syncNodeColorUI(hex);
+        render(false);
+      }
+
+      function pickNodeWheel(clientX, clientY) {
+        const rect = nodeRgbWheel.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        const maxR = rect.width / 2;
+        const dist = Math.min(maxR, Math.sqrt(dx * dx + dy * dy));
+        nodeHue = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+        nodeSat = dist / maxR;
+        applyNodeColorFromWheel();
+      }
+
+      let nodeWheelDragging = false;
+      nodeRgbWheel.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        nodeWheelDragging = true;
+        nodeRgbWheel.setPointerCapture(e.pointerId);
+        pickNodeWheel(e.clientX, e.clientY);
+      });
+      nodeRgbWheel.addEventListener('pointermove', (e) => {
+        if (!nodeWheelDragging) return;
+        pickNodeWheel(e.clientX, e.clientY);
+      });
+      nodeRgbWheel.addEventListener('pointerup', () => {
+        nodeWheelDragging = false;
+      });
+      nodeLightness.addEventListener('input', (e) => {
+        nodeLight = Number(e.target.value);
+        applyNodeColorFromWheel();
+      });
+      document.getElementById('btn-node-color-toggle').addEventListener('click', (e) => {
+        e.stopPropagation();
+        nodeColorPopover.classList.toggle('hidden');
+        if (!nodeColorPopover.classList.contains('hidden') && selectedId) {
+          const found = findNode(selectedId);
+          if (found) syncNodeColorUI(found.node.color);
+        }
+      });
+
+      function applyManualNodeRgb() {
+        if (!selectedId || selectedId === 'root') return;
+        const found = findNode(selectedId);
+        if (!found) return;
+        const parsedHex = parseColorToHex(document.getElementById('node-rgb-input').value);
+        if (!parsedHex) {
+          syncNodeColorUI(found.node.color);
+          showToast('Geçersiz RGB (ör: 255, 120, 80)');
+          return;
+        }
+        found.node.color = parsedHex;
+        saveTree();
+        syncNodeColorUI(parsedHex);
+        render(false);
+      }
+
+      const nodeRgbInputEl = document.getElementById('node-rgb-input');
+      nodeRgbInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyManualNodeRgb();
+          nodeRgbInputEl.blur();
+        }
+      });
+      nodeRgbInputEl.addEventListener('change', applyManualNodeRgb);
+
+      drawWheelToCanvas(nodeRgbWheel);
+
+      // Etkileşimler: Alt öğe sabitleme
+      document.getElementById('form-add-child').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!selectedId) return;
+        const val = inputChildLabel.value.trim();
+        if (!val) return;
+        const found = findNode(selectedId);
+        if (!found) return;
+
+        // Merkeze ekleniyorsa sıradaki rengi döndür, alt dala ekleniyorsa ebeveyn rengini miras al
+        let color = found.node.color;
+        if (selectedId === 'root') {
+          const colorChoices = PALETTE.slice(1);
+          color = colorChoices[tree.children.length % colorChoices.length].id;
+        }
+
+        const newNode = {
+          id: uid(),
+          label: val,
+          color,
+          children: []
+        };
+        found.node.children.push(newNode);
+        inputChildLabel.value = '';
+        saveTree();
+        render(true);
+        showToast(`"${val}" sabitlendi`);
+      });
+
+      // Yeniden adlandırma
+      document.getElementById('form-rename').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!selectedId) return;
+        const val = inputRename.value.trim();
+        const found = findNode(selectedId);
+        if (!found) return;
+        if (!val && !found.node.image) return;
+        found.node.label = val;
+        inspectorTitle.textContent = val || 'Sabitlenmiş PNG';
+        saveTree();
+        render(false);
+        showToast('Metin güncellendi');
+      });
+
+      // PNG / Görsel sabitleme (Dosya seçimi & Panodan yapıştırma)
+      function processAndPinImage(file) {
+        if (!selectedId || !file || !file.type.startsWith('image/')) return;
+        const found = findNode(selectedId);
+        if (!found) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 220;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/png');
+
+            let color = found.node.color;
+            if (selectedId === 'root') {
+              const colorChoices = PALETTE.slice(1);
+              color = colorChoices[tree.children.length % colorChoices.length].id;
+            }
+
+            const caption = inputChildLabel.value.trim();
+            const newNode = {
+              id: uid(),
+              label: caption,
+              image: dataUrl,
+              color,
+              children: []
+            };
+            found.node.children.push(newNode);
+            inputChildLabel.value = '';
+            saveTree();
+            render(true);
+            showToast('PNG sabitlendi');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      const inputPinPng = document.getElementById('input-pin-png');
+      document.getElementById('btn-pin-png').addEventListener('click', () => {
+        inputPinPng.click();
+      });
+      inputPinPng.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) processAndPinImage(file);
+        inputPinPng.value = '';
+      });
+
+      window.addEventListener('paste', (e) => {
+        if (!selectedId || !e.clipboardData) return;
+        const items = e.clipboardData.items;
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+              processAndPinImage(file);
+              break;
+            }
+          }
+        }
+      });
+
+      // Öğe silme
+      document.getElementById('btn-delete-node').addEventListener('click', () => {
+        if (!selectedId || selectedId === 'root') return;
+        const found = findNode(selectedId);
+        if (!found || !found.parent) return;
+        const label = found.node.label;
+        found.parent.children = found.parent.children.filter(c => c.id !== selectedId);
+        saveTree();
+        closeInspector();
+        render(true);
+        showToast(`"${label}" kaldırıldı`);
+      });
+
+      document.getElementById('btn-close-inspector').addEventListener('click', closeInspector);
+
+      // Hızlı merkeze sabitle butonu
+      document.getElementById('btn-quick-add').addEventListener('click', () => {
+        selectNode('root');
+      });
+
+      // Zoom ve Ortala
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        view.scale = Math.min(2.2, view.scale + 0.15);
+        applyWorldTransform();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        view.scale = Math.max(0.4, view.scale - 0.15);
+        applyWorldTransform();
+      });
+      document.getElementById('btn-recenter').addEventListener('click', () => {
+        centerView();
+        showToast('Görünüm ortalandı');
+      });
+
+      // Kanvas sürükleme (Pan) ve Tekerlek (Zoom)
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('#inspector-panel') || e.target.closest('header')) return;
+        view.isDragging = true;
+        view.moved = false;
+        view.dragStartX = e.clientX;
+        view.dragStartY = e.clientY;
+        view.startViewX = view.x;
+        view.startViewY = view.y;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!view.isDragging) return;
+        const dx = e.clientX - view.dragStartX;
+        const dy = e.clientY - view.dragStartY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+          view.moved = true;
+        }
+        view.x = view.startViewX + dx;
+        view.y = view.startViewY + dy;
+        applyWorldTransform();
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (view.isDragging && !view.moved && selectedId) {
+          // Boşluğa tıklandıysa seçim panelini kapat
+        }
+        view.isDragging = false;
+      });
+
+      viewport.addEventListener('click', (e) => {
+        if (view.moved) return;
+        if (e.target === viewport || e.target.id === 'board-svg') {
+          closeInspector();
+        }
+      });
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = viewport.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        const nextScale = Math.min(2.4, Math.max(0.35, view.scale * factor));
+        const ratio = nextScale / view.scale;
+
+        view.x = mx - (mx - view.x) * ratio;
+        view.y = my - (my - view.y) * ratio;
+        view.scale = nextScale;
+        applyWorldTransform();
+      }, { passive: false });
+
+      // Açılır Menü ve Modal İşlemleri
+      const btnMenu = document.getElementById('btn-menu');
+      btnMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdownMenu.classList.toggle('hidden');
+      });
+      window.addEventListener('click', () => {
+        dropdownMenu.classList.add('hidden');
+      });
+
+      function openConfirm(title, message, onConfirm) {
+        modalTitle.textContent = title;
+        modalMessage.textContent = message;
+        modalConfirmCallback = onConfirm;
+        confirmModal.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-modal-cancel').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        modalConfirmCallback = null;
+      });
+      document.getElementById('btn-modal-confirm').addEventListener('click', () => {
+        if (modalConfirmCallback) modalConfirmCallback();
+        confirmModal.classList.add('hidden');
+        modalConfirmCallback = null;
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        openConfirm('Örnek Panoya Dön', 'Mevcut notların yerine çizimdeki örnek pano yüklenecek. Devam edilsin mi?', () => {
+          tree = createDemoTree();
+          saveTree();
+          closeInspector();
+          render(true);
+          centerView();
+          showToast('Örnek pano yüklendi');
+        });
+      });
+
+      document.getElementById('btn-clear-board').addEventListener('click', () => {
+        openConfirm('Panoyu Temizle', 'Merkezdeki yuvarlak dışındaki tüm sabitlenen notlar silinecek.', () => {
+          tree = { id: 'root', label: tree.label || 'Merkez', color: 'slate', children: [] };
+          saveTree();
+          closeInspector();
+          render(true);
+          showToast('Pano temizlendi');
+        });
+      });
+
+      // JSON Dışa / İçe Aktar
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(tree, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'radyal-pano.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON indirildi');
+      });
+
+      const fileImport = document.getElementById('file-import');
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        fileImport.click();
+      });
+      fileImport.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (parsed && parsed.id === 'root' && Array.isArray(parsed.children)) {
+              tree = parsed;
+              saveTree();
+              closeInspector();
+              render(true);
+              centerView();
+              showToast('Pano içe aktarıldı');
+            } else {
+              showToast('Geçersiz pano dosyası');
+            }
+          } catch (err) {
+            showToast('Dosya okunamadı');
+          }
+        };
+        reader.readAsText(file);
+        fileImport.value = '';
+      });
+
+      // Pencere boyutu değiştiğinde ortalamayı koru
+      window.addEventListener('resize', centerView);
+
+      // Görünüm Tercihleri (Arka Plan RGB Çarkı & Yazı Tipi)
+      const PREFS_KEY = 'radyal_pano_prefs_v1';
+      const FONTS = [
+        { id: 'Inter', label: 'Inter (Modern)', css: "'Inter', sans-serif" },
+        { id: 'Poppins', label: 'Poppins (Yumuşak)', css: "'Poppins', sans-serif" },
+        { id: 'Lora', label: 'Lora (Klasik Serif)', css: "'Lora', serif" },
+        { id: 'Playfair Display', label: 'Playfair (Editoryal)', css: "'Playfair Display', serif" },
+        { id: 'Caveat', label: 'Caveat (El Yazısı)', css: "'Caveat', cursive" },
+        { id: 'JetBrains Mono', label: 'JetBrains Mono', css: "'JetBrains Mono', monospace" }
+      ];
+
+      let prefs = loadPrefs();
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(PREFS_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && typeof p.bgColor === 'string') return p;
+          }
+        } catch (e) {}
+        return { bgColor: '#faf9f6', hue: 45, sat: 0.02, light: 98, font: 'Inter' };
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+        } catch (e) {}
+      }
+
+      function applyPrefs() {
+        document.body.style.backgroundColor = prefs.bgColor;
+        const f = FONTS.find(item => item.id === prefs.font) || FONTS[0];
+        document.body.style.fontFamily = f.css;
+        document.getElementById('bg-hex-label').textContent = prefs.bgColor.toUpperCase();
+        const bgRgbInput = document.getElementById('bg-rgb-input');
+        if (document.activeElement !== bgRgbInput) {
+          bgRgbInput.value = hexToRgbString(prefs.bgColor);
+        }
+        document.getElementById('bg-lightness').value = Math.round(prefs.light);
+        renderFontOptions();
+      }
+
+      function hslToHex(h, s, l) {
+        s /= 100;
+        l /= 100;
+        const a = s * Math.min(l, 1 - l);
+        const f = n => {
+          const k = (n + h / 30) % 12;
+          const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+          return Math.round(255 * color).toString(16).padStart(2, '0');
+        };
+        return `#${f(0)}${f(8)}${f(4)}`;
+      }
+
+      const rgbWheel = document.getElementById('rgb-wheel');
+      const wheelCtx = rgbWheel.getContext('2d');
+      const wheelCursor = document.getElementById('wheel-cursor');
+      const wheelSize = rgbWheel.width;
+      const wheelRadius = wheelSize / 2;
+
+      function drawColorWheel() {
+        const img = wheelCtx.createImageData(wheelSize, wheelSize);
+        const data = img.data;
+        for (let y = 0; y < wheelSize; y++) {
+          for (let x = 0; x < wheelSize; x++) {
+            const dx = x - wheelRadius;
+            const dy = y - wheelRadius;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const idx = (y * wheelSize + x) * 4;
+            if (dist <= wheelRadius) {
+              const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+              const sat = dist / wheelRadius;
+              // HSV -> RGB (V=1)
+              const c = sat;
+              const h6 = hue / 60;
+              const xCol = c * (1 - Math.abs((h6 % 2) - 1));
+              let r = 0, g = 0, b = 0;
+              if (h6 < 1) { r = c; g = xCol; }
+              else if (h6 < 2) { r = xCol; g = c; }
+              else if (h6 < 3) { g = c; b = xCol; }
+              else if (h6 < 4) { g = xCol; b = c; }
+              else if (h6 < 5) { r = xCol; b = c; }
+              else { r = c; b = xCol; }
+              const m = 1 - c;
+              data[idx] = Math.round((r + m) * 255);
+              data[idx + 1] = Math.round((g + m) * 255);
+              data[idx + 2] = Math.round((b + m) * 255);
+              data[idx + 3] = 255;
+            } else {
+              data[idx + 3] = 0;
+            }
+          }
+        }
+        wheelCtx.putImageData(img, 0, 0);
+      }
+
+      function updateWheelCursor() {
+        const rad = (prefs.hue * Math.PI) / 180;
+        const r = Math.min(1, prefs.sat) * (wheelRadius - 4);
+        const cx = wheelRadius + r * Math.cos(rad);
+        const cy = wheelRadius + r * Math.sin(rad);
+        wheelCursor.style.left = `${cx}px`;
+        wheelCursor.style.top = `${cy}px`;
+        wheelCursor.style.backgroundColor = prefs.bgColor;
+      }
+
+      function pickFromWheel(clientX, clientY) {
+        const rect = rgbWheel.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        const maxR = rect.width / 2;
+        const dist = Math.min(maxR, Math.sqrt(dx * dx + dy * dy));
+        prefs.hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+        prefs.sat = dist / maxR;
+        if (prefs.light > 96) prefs.light = 88;
+        prefs.bgColor = hslToHex(prefs.hue, prefs.sat * 100, prefs.light);
+        applyPrefs();
+        updateWheelCursor();
+        savePrefs();
+      }
+
+      let wheelDragging = false;
+      rgbWheel.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        wheelDragging = true;
+        rgbWheel.setPointerCapture(e.pointerId);
+        pickFromWheel(e.clientX, e.clientY);
+      });
+      rgbWheel.addEventListener('pointermove', (e) => {
+        if (!wheelDragging) return;
+        pickFromWheel(e.clientX, e.clientY);
+      });
+      rgbWheel.addEventListener('pointerup', () => {
+        wheelDragging = false;
+      });
+
+      document.getElementById('bg-lightness').addEventListener('input', (e) => {
+        prefs.light = Number(e.target.value);
+        prefs.bgColor = hslToHex(prefs.hue, prefs.sat * 100, prefs.light);
+        applyPrefs();
+        updateWheelCursor();
+        savePrefs();
+      });
+
+      function applyManualBgRgb() {
+        const parsedHex = parseColorToHex(document.getElementById('bg-rgb-input').value);
+        if (!parsedHex) {
+          applyPrefs();
+          showToast('Geçersiz RGB (ör: 250, 249, 246)');
+          return;
+        }
+        const hsl = hexToHsl(parsedHex);
+        prefs.bgColor = parsedHex;
+        prefs.hue = hsl.h;
+        prefs.sat = hsl.s;
+        prefs.light = Math.max(12, Math.min(100, Math.round(hsl.l)));
+        applyPrefs();
+        updateWheelCursor();
+        savePrefs();
+      }
+
+      const bgRgbInputEl = document.getElementById('bg-rgb-input');
+      bgRgbInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyManualBgRgb();
+          bgRgbInputEl.blur();
+        }
+      });
+      bgRgbInputEl.addEventListener('change', applyManualBgRgb);
+
+      document.getElementById('btn-bg-reset').addEventListener('click', () => {
+        prefs.bgColor = '#faf9f6';
+        prefs.hue = 45;
+        prefs.sat = 0.02;
+        prefs.light = 98;
+        applyPrefs();
+        updateWheelCursor();
+        savePrefs();
+        showToast('Arka plan sıfırlandı');
+      });
+
+      function renderFontOptions() {
+        const list = document.getElementById('font-options-list');
+        list.innerHTML = '';
+        FONTS.forEach(f => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = prefs.font === f.id;
+          btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-sm transition flex items-center justify-between ${active ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
+          btn.style.fontFamily = f.css;
+          btn.textContent = f.label;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            prefs.font = f.id;
+            applyPrefs();
+            savePrefs();
+          });
+          list.appendChild(btn);
+        });
+      }
+
+      const popoverBg = document.getElementById('popover-bg');
+      const popoverFont = document.getElementById('popover-font');
+
+      document.getElementById('btn-bg-picker').addEventListener('click', (e) => {
+        e.stopPropagation();
+        popoverFont.classList.add('hidden');
+        popoverBg.classList.toggle('hidden');
+        if (!popoverBg.classList.contains('hidden')) {
+          updateWheelCursor();
+        }
+      });
+
+      document.getElementById('btn-font-picker').addEventListener('click', (e) => {
+        e.stopPropagation();
+        popoverBg.classList.add('hidden');
+        popoverFont.classList.toggle('hidden');
+      });
+
+      popoverBg.addEventListener('click', (e) => e.stopPropagation());
+      popoverFont.addEventListener('click', (e) => e.stopPropagation());
+
+      window.addEventListener('click', () => {
+        popoverBg.classList.add('hidden');
+        popoverFont.classList.add('hidden');
+      });
+
+      drawColorWheel();
+      applyPrefs();
+      updateWheelCursor();
+
+      // Başlat
+      centerView();
+      render(false);
+    })();
+  </script>
+</body>
+</html>
